@@ -1,6 +1,6 @@
 /* 사주판 — 앱 껍데기 캐시.
    파일을 늘리거나 index.html 을 고치면 VERSION 을 올린다. */
-const VERSION = 'saju-board-v0.3.0';
+const VERSION = 'saju-board-v0.4.0';
 const SHELL = [
   './',
   './index.html',

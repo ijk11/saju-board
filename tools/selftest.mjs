@@ -13,7 +13,7 @@ if (engine.length < 1000) { console.error('엔진 구간을 찾지 못했다.');
 const M = new Function(engine + `
   return { termsOfYear, buildChart, fromJD, toJD, dayNumber, sexCn, sexName,
            analyseBranches, analyseStems, analyseGeok, equationOfTime, BRANCHES, STEMS,
-           luckPillars, seunSex, judgeRun, tenGod, RUN_RULES, runGods };`)();
+           luckPillars, seunSex, judgeRun, tenGod, RUN_RULES, runGods, digest, TIERS };`)();
 
 let pass = 0, fail = 0;
 const ok = (name, got, want) => {
@@ -287,6 +287,37 @@ console.log('\n[11] 운과의 상호작용');
   ok('원문이 든 희·기 항목을 더도 덜도 없이 옮겼다 (食帶煞은 두 갈래라 여덟)',
     [M.RUN_RULES.filter((r) => r.s === '美').length,
       M.RUN_RULES.filter((r) => r.s === '敗').length].join('/'), '8/8');
+}
+
+
+/* ── 14. 경중 — 「傷相甚於傷用」 ─────────────────────────────────────── */
+{
+  console.log('\n[14] 경중의 서열');
+  ok('서열을 원문에서 가져온 열한 자리로 둔다', M.TIERS.length, 11);
+  ok('상신이 맨 위다', M.TIERS[0].key, '상신');
+  ok('그 근거는 傷相甚於傷用', M.TIERS[0].cn, '傷相甚於傷用');
+  ok('용신(월령)이 그다음이다', M.TIERS[1].key, '월령');
+  ok('신살이 맨 아래다', M.TIERS[M.TIERS.length - 1].key, '신살');
+  ok('자리마다 원문 구절이 달려 있다',
+    M.TIERS.every((t) => t.cn && t.gloss), true);
+
+  const c = chart({ year: 1990, month: 5, day: 15, hour: 14, minute: 30 });
+  const br = M.analyseBranches(c.branches, { showPoHai: false, showYuanJin: false, useChongSolvesHe: false });
+  const st = M.analyseStems(c.stems);
+  const gk = M.analyseGeok(c, { branches: br, stems: st }, { slots: [] });
+  const d = M.digest(c, { branches: br, stems: st }, gk, null, []);
+  ok('무거운 것부터 내려간다',
+    d.every((x, i) => i === 0 || d[i - 1].tier.n <= x.tier.n), true);
+  ok('격의 뿌리는 반드시 한 줄 선다',
+    d.some((x) => x.tier.key === '격'), true);
+  ok('줄마다 펼칠 속이 있다', d.every((x) => Array.isArray(x.detail)), true);
+  ok('운을 올리지 않으면 운 항목은 서지 않는다',
+    d.some((x) => x.tier.key === '운'), false);
+
+  /* 상신은 한 글자다 — 같은 자리가 두 번 서지 않는다 */
+  const sangs = d.filter((x) => x.tier.key === '상신').map((x) => x.sub);
+  ok('상신이 상한 자리는 글자마다 한 번씩만 선다',
+    sangs.length, new Set(sangs).size);
 }
 
 console.log(`\n${fail ? '✗' : '✓'} 통과 ${pass} · 실패 ${fail}\n`);
