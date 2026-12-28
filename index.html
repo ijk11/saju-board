@@ -1907,8 +1907,8 @@ function jong(word) {
   const c = (word || '').charCodeAt((word || '').length - 1) - 0xac00;
   return (c < 0 || c > 11171) ? 0 : c % 28;
 }
-const josaRo = (w) => w + (jong(w) === 0 || jong(w) === 8 ? '로' : '으로');
-const josaI = (w) => w + (jong(w) ? '이' : '가');
+const josaRo = (w, sound) => w + (jong(sound || w) === 0 || jong(sound || w) === 8 ? '로' : '으로');
+const josaI = (w, sound) => w + (jong(sound || w) ? '이' : '가');
 
 /* 운 한 칸이 데려오는 십신 — 천간과 지지 정기를 갈라 적는다. 「行干而不行支」 */
 function runGods(dayStem, sex) {
@@ -1916,8 +1916,8 @@ function runGods(dayStem, sex) {
   const main = HIDDEN[br][HIDDEN[br].length - 1];
   const mainIdx = stemIdxOf(main[0]);
   return {
-    stem: { idx: stem, god: tenGod(dayStem, stem), ko: sc(stem) },
-    branch: { idx: br, god: tenGod(dayStem, mainIdx), ko: bc(br) },
+    stem: { idx: stem, god: tenGod(dayStem, stem), ko: sc(stem), sound: STEMS[stem].ko },
+    branch: { idx: br, god: tenGod(dayStem, mainIdx), ko: bc(br), sound: BRANCHES[br].ko },
   };
 }
 
@@ -2803,7 +2803,8 @@ function renderRunCompare() {
     d.append(t);
     d.append(el('div', 'hk', hit.ko));
     d.append(el('div', 'hb',
-      `${hit.by.where}의 ${hit.by.part} ${josaI(hit.by.ko)} ${josaRo(hit.by.god)} 들어온다`
+      `${hit.by.where}의 ${hit.by.part} ${josaI(hit.by.ko, hit.by.sound)}`
+      + ` ${josaRo(hit.by.god)} 들어온다`
       + (hit.premise ? ` — 다만 원문은 〈${hit.premise}〉를 전제로 했다. 그 전제는 이 도구가 판정하지 않는다.` : '')));
     list.append(d);
   }
