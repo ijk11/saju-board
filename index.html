@@ -114,6 +114,19 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 /* ═══════════════════ 명식판 ═══════════════════ */
 .board-wrap{position:relative}
 .board{display:grid; grid-template-columns:34px repeat(4,minmax(0,1fr)); gap:0 4px; position:relative}
+.board.with-luck{grid-template-columns:30px repeat(6,minmax(0,1fr))}
+.board.with-luck .glyph{max-width:92px; min-height:44px}
+.board.with-luck .glyph .ch{font-size:clamp(20px,6.4vw,34px)}
+.board.with-luck .god{font-size:10.5px}
+@media (max-width:600px){
+  .board.with-luck .hidden-cell .hs span:not(.hanja){display:none}
+  .board.with-luck .hidden-cell .hs em{display:none}
+  .board.with-luck .glyph .ko{display:none}
+  .board.with-luck .cellhead{font-size:10.5px; line-height:1.3}
+}
+.cellhead.luckcol b{color:var(--seal)}
+.glyph.luckcol{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--seal) 30%,transparent)}
+.glyph.luckcol.me{box-shadow:0 0 0 2px var(--ink)}
 .board .rowlab{
   font-size:10.5px; color:var(--muted); display:flex; align-items:center; justify-content:flex-end;
   padding-right:5px; font-weight:600; letter-spacing:-.02em;
@@ -154,6 +167,30 @@ svg.overlay .lab{font-family:var(--sans); font-size:9.5px; font-weight:700; pain
   stroke:var(--surface); stroke-width:3px; stroke-linejoin:round}
 
 /* ═══════════════════ 판정 목록 ═══════════════════ */
+.luck-strip{display:flex; gap:5px; overflow-x:auto; padding:2px 0 6px; scrollbar-width:thin}
+.luck-strip button{
+  flex:0 0 auto; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--r-s);
+  padding:6px 9px 7px; text-align:center; line-height:1.3; min-width:62px;
+}
+.luck-strip button b{display:block; font-family:var(--serif); font-size:17px; font-weight:700}
+.luck-strip button span{display:block; font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums}
+.luck-strip button[aria-pressed=true]{border-color:var(--ink); background:var(--surface);
+  box-shadow:inset 0 0 0 1px var(--ink)}
+.se-row{display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-top:4px}
+.se-row .yr{display:flex; gap:4px; overflow-x:auto; flex:1; padding-bottom:4px}
+.se-row .yr button{flex:0 0 auto; background:var(--surface-2); border:1px solid var(--line);
+  border-radius:6px; padding:4px 7px; font-size:11px; line-height:1.35; text-align:center}
+.se-row .yr button b{display:block; font-family:var(--serif); font-size:14px}
+.se-row .yr button[aria-pressed=true]{border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink)}
+.step-btn{background:var(--surface-2); border:1px solid var(--line); border-radius:6px; padding:4px 9px;
+  font-size:13px; font-weight:700}
+.chk-item .gist{flex:1 1 100%; font-size:11.5px; color:var(--muted); margin-top:2px; order:9}
+.chk-item{flex-wrap:wrap}
+.badge.luck{background:color-mix(in srgb,var(--seal) 12%,transparent); color:var(--seal);
+  border-color:color-mix(in srgb,var(--seal) 32%,transparent)}
+.tallyline{font-size:13px; margin-top:9px; padding:8px 11px; border:1px solid var(--line);
+  border-radius:var(--r-s); background:var(--surface-2)}
+.tallyline b{font-variant-numeric:tabular-nums}
 .legend{display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); margin-top:8px}
 .legend i{display:inline-block; width:16px; height:0; border-top-width:2px; border-top-style:solid;
   vertical-align:middle; margin-right:4px}
@@ -286,6 +323,8 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
           <select id="fPlace"></select></label>
         <label class="f"><span>경도 (동경, °)</span>
           <input type="number" id="fLon" value="126.978" step="0.001" min="100" max="150"></label>
+        <label class="f"><span>성별 (대운이 순행인지 역행인지에만 쓴다)</span>
+          <select id="fGender"><option value="male">남</option><option value="female">여</option></select></label>
       </div>
       <div class="row" style="margin-top:10px">
         <label class="chk"><input type="checkbox" id="fUnknownHour"> 태어난 시각을 모름 (시주 제외)</label>
@@ -300,6 +339,12 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
     <div class="hr"></div>
     <dl class="kv" id="calKv"></dl>
     <div id="calWarn"></div>
+  </div>
+
+  <div class="card">
+    <h2>대운 · 세운 <span class="count" id="luckMeta">끔</span></h2>
+    <label class="chk"><input type="checkbox" id="fUseLuck"> 대운·세운을 명식에 올려 원국과 함께 본다</label>
+    <div id="luckBody"></div>
   </div>
 
   <div class="card">
@@ -336,7 +381,11 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
       <div class="step"><h4>① 여덟 글자를 세운다</h4><p>절기로 년·월을 가르고, 고른 시간 틀로 일·시를 센다. 여기까지는 계산이다.</p></div>
       <div class="step"><h4>② 글자끼리 걸린 것을 찾는다</h4><p>지지에서는 합·충·형을, 천간에서는 합과 극을 찾는다. 있다/없다만 가린다.</p></div>
       <div class="step"><h4>③ 걸린 것이 풀리는지 본다</h4><p>자평진전의 해법 — 회합이 형충을 푼다. 푼 것은 흐리게 적어 둔다.</p></div>
+      <div class="step"><h4>④ 운의 글자를 올려 다시 본다</h4><p>대운·세운 두 기둥을 명식 옆에 세우면 그 글자가 원국의 어느 글자와 걸리는지 함께 나온다.</p></div>
     </div>
+    <p class="sub" style="margin-top:10px">판정은 세 가지로만 적는다 —
+      <b>성립</b>(그대로 걸려 있다) · <b>약화</b>(걸려 있으나 힘이 덜하다, 가는 점선) ·
+      <b>해소</b>(풀렸다, 점선과 취소선). 어느 쪽이 더 무거운지는 적지 않는다.</p>
   </div>
 
   <div class="card">
@@ -380,6 +429,22 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
       <b>투출(透出)</b>했다 하고, 자평진전은 <b>월지</b>가 품은 글자의 투출로 격을 정한다.
       칸의 너비는 한 달 안에서 그 글자가 맡는 날수다.</p>
     <div id="hiddenChart" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>대운과 세운 <span class="count hanja">論行運</span></h2>
+    <div class="prose">
+      <p><b>대운</b>은 월주에서 한 칸씩 옮겨 간 간지다. 열 해씩 머문다.
+        <span class="hanja">陽男陰女順行</span> — 양년에 난 남자와 음년에 난 여자는 월주 <b>다음</b> 칸으로
+        나아가고, 음년에 난 남자와 양년에 난 여자는 <b>앞</b> 칸으로 물러난다.</p>
+      <p><b>첫 대운이 드는 나이</b>는 절기로 잰다. 순행이면 태어난 때부터 <b>다음 절</b>까지,
+        역행이면 <b>지난 절</b>부터 태어난 때까지의 날수를 세어 <b>사흘을 한 해로</b> 친다.
+        전통적으로는 남은 날이 이틀 이상이면 올리고 하루 이하면 버려 정수로 적는데,
+        이 도구는 두 값을 함께 보여 준다.</p>
+      <p><b>세운</b>은 그 해의 간지다. 해는 입춘에서 갈린다 — 설날이 아니다.</p>
+      <p>운의 글자는 원국 밖에서 온 것이므로, 천간합을 볼 때 <b>자리 사이의 거리(격위)를 따지지 않는다</b>.
+        원국의 년간과 시간은 멀어서 합하지 못하지만, 운의 글자는 어느 자리와도 마주 선다.</p>
+    </div>
   </div>
 
   <div class="card">
@@ -470,6 +535,24 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
         <li>글자의 강약을 저울질하지 않는다. 신강·신약은 <b>판정하지 않음</b>으로 비워 둔다.</li>
       </ul>
       <p>읽는 사람이 판단한다. 이 도구는 <b>빠뜨린 글자가 없는지 짚어 주는 자리</b>에 있다.</p>
+
+      <h3>그러면 무엇이 유리하고 불리한가</h3>
+      <p>그 판단은 하지 않는다. 다만 <b>자평진전 자신이 格을 이룬다(成)·깬다(敗)고 든 요소</b>는
+        그 책의 분류이므로 그대로 보여 준다. 격마다 〈무엇이 있으면 成이라 했는지〉,
+        〈무엇이 있으면 敗라 했는지〉를 술어(傷官見官·梟神奪食·財黨殺 같은)와 함께 적고,
+        이 명식에 몇 개가 있는지 <b>세기만</b> 한다. 대운·세운을 올리면
+        운에서 들어온 것에는 <span class="badge luck">운에서 들어옴</span> 딱지가 붙는다.</p>
+      <p>무엇이 더 무거운지, 그래서 격이 섰는지 무너졌는지는 세는 것으로 정해지지 않는다. 거기서부터가 읽는 사람의 몫이다.</p>
+
+      <h3>판정의 세 가지 상태</h3>
+      <ul>
+        <li><b>성립</b> — 그대로 걸려 있다. 선이 실선이다.</li>
+        <li><b>약화</b> — 걸려 있으나 힘이 덜하다. 가는 점선으로 그린다.
+          반합이 견제하거나(통설), 같은 충이 둘로 갈리거나(二冲一), 합이 충을 당한 경우다.</li>
+        <li><b>해소</b> — 풀렸다. 점선에 취소선을 친다. 자평진전이 「논형충회합해법」에서 든
+          <b>육합</b>과 <b>온전히 모인 회국</b>만 여기 든다. 원문이 반합을 말하지 않았으므로
+          반합으로는 풀지 않는다.</li>
+      </ul>
       <h3>판정마다 붙는 출처 딱지</h3>
       <ul>
         <li><span class="badge src-원문">원문</span> 자평진전 본문에 그 규칙이 적혀 있다.</li>
@@ -480,8 +563,11 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
       <ul>
         <li><b>지장간 날수</b>는 책마다 조금씩 다르다. 여기서는 여기·중기·정기로 나누는 흔한 표를 썼다.</li>
         <li><b>반합</b>은 왕지가 들어야 힘이 있다고 보고, 생지+고지는 <b>무력</b>으로 적었다.</li>
-        <li><b>합처봉충</b>(합한 글자가 충을 당해 합이 흔들린다)은 자평진전 본문에서 확인하지 못해
-          끌 수 있게 두었다.</li>
+        <li><b>합처봉충</b>(합한 글자가 충을 당해 합이 흔들린다)은 자평진전 본문에서 확인하지 못했다.
+          자평진전은 오히려 貪合忘冲이라 하여 합 쪽을 세우므로 <b>기본값을 꺼 두었고</b>,
+          켜도 합을 깨뜨리지 않고 〈약화〉로만 적는다.</li>
+        <li><b>대운의 방향</b>은 陽男陰女順行을 따르고, <b>대운수</b>는 절기까지의 날수를 사흘에 한 해로 친다.
+          남은 날의 처리는 책마다 다른데, 여기서는 이틀 이상이면 올리고 하루 이하면 버린다.</li>
         <li><b>양인</b>은 자평진전을 따라 오양간(<span class="hanja">甲丙戊庚壬</span>)에만 둔다.</li>
       </ul>
       <h3>계산 근거</h3>
@@ -511,7 +597,7 @@ footer{max-width:980px; margin:0 auto; padding:0 14px 30px; color:var(--muted); 
 
 <script>
 "use strict";
-const APP_VERSION = "0.1.0";
+const APP_VERSION = "0.2.0";
 /*#ENGINE-START — tools/selftest.mjs 가 여기부터 ENGINE-END 까지를 잘라 검사한다 */
 /* ══════════════════════════════════════════════════════════════════════════
    1. 천문 — 태양 황경과 절기 순간
@@ -1038,8 +1124,21 @@ function sexIndex(stem, branch) {
    확인되지 않는 것이다. 해석은 하지 않는다 — 있다/없다, 성립/해소만 적는다.
    ══════════════════════════════════════════════════════════════════════ */
 
-const PILLAR_ORDER = { year: 0, month: 1, day: 2, hour: 3 };
-const PILLAR_KO = { year: '년', month: '월', day: '일', hour: '시' };
+const PILLAR_ORDER = { year: 0, month: 1, day: 2, hour: 3, luck: 4, yearly: 5 };
+const PILLAR_KO = { year: '년', month: '월', day: '일', hour: '시', luck: '대운', yearly: '세운' };
+/** 원국(사주 네 기둥)에 드는 자리 — 운은 들지 않는다 */
+const IN_CHART = new Set(['year', 'month', 'day', 'hour']);
+
+/** 걸린 글자들이 어디에 있는지 — 원국 안인가, 운과 걸렸는가 */
+function scopeOf(members) {
+  const set = new Set(members.map((m) => m.pillar));
+  const natal = [...set].some((k) => IN_CHART.has(k));
+  const l = set.has('luck'), y = set.has('yearly');
+  if (!l && !y) return '원국';
+  if (l && y) return natal ? '원국↔운' : '대운↔세운';
+  if (l) return natal ? '원국↔대운' : '대운';
+  return natal ? '원국↔세운' : '세운';
+}
 
 /* ── 관계표 ───────────────────────────────────────────────────────────── */
 const LIU_HE = [            // 六合
@@ -1207,29 +1306,47 @@ function analyseBranches(slots, opts) {
   }
 
   /* ══════════════ 해법 ══════════════ */
-  const combos = found.filter((f) => f.group === '합' && f.strength !== '무력');
+  for (const f of found) f.weakBy = [];
 
-  /* (가) 會合解刑冲 — 자평진전 「論刑冲會合解法」
-     「假如甲生酉月，逢卯則冲，而或支中有戌，則卯與戌合而不冲；有辰，則酉與辰合而不冲；
-       有亥與未，則卯與亥未會而不冲；有巳與丑，則酉與巳丑會而不冲。」 */
+  /* 자평진전이 든 보기는 모두 〈육합〉이거나 〈삼합이 온전히 모인 것〉이다.
+     「有戌，則卯與戌合而不冲」(육합) · 「有亥與未，則卯與亥未會而不冲」(삼합 완성).
+     반합은 원문이 말하지 않았으므로 충을 풀지 못하고, 무뎌지게만 한다. */
+  const fullHe = found.filter((f) => f.group === '합'
+    && (f.type === '육합'
+      || ((f.type === '삼합' || f.type === '방합') && f.strength === '완전')));
+  const halfHe = found.filter((f) => f.group === '합'
+    && (f.type === '반합' || f.type === '반방합') && f.strength !== '무력');
+
+  /* (가) 會合解刑冲 — 자평진전 「論刑冲會合解法」 */
+  const tieOf = (f, c) => {
+    const mem = f.members.map((m) => m.idx);
+    const cm = c.members.map((m) => m.idx);
+    const tied = cm.filter((x) => mem.includes(x));
+    const outside = cm.filter((x) => !mem.includes(x));
+    return (tied.length === 1 && outside.length >= 1) ? tied[0] : null;
+  };
   for (const f of found) {
     if (f.group !== '충' && f.group !== '형') continue;
-    const mem = f.members.map((m) => m.idx);
-    for (const c of combos) {
-      const cm = c.members.map((m) => m.idx);
-      const tied = cm.filter((x) => mem.includes(x));
-      const outside = cm.filter((x) => !mem.includes(x));
-      if (tied.length === 1 && outside.length >= 1) {
-        f.solvedBy.push({
-          by: c.id, kind: '회합해충',
-          text: `${bc(tied[0])}가 ${c.name}에 묶여 ${f.group === '충' ? '충' : '형'}이 풀린다`,
-          src: '원문',
-        });
-      }
+    const what = f.group === '충' ? '충' : '형';
+    for (const c of fullHe) {
+      const t = tieOf(f, c);
+      if (t !== null) f.solvedBy.push({
+        by: c.id, kind: '회합해충',
+        text: `${bc(t)}가 ${c.name}에 묶여 ${what}이 풀린다`, src: '원문',
+      });
+    }
+    for (const c of halfHe) {
+      const t = tieOf(f, c);
+      if (t !== null) f.weakBy.push({
+        by: c.id, kind: '반합견제',
+        text: `${bc(t)}가 ${c.name}에 반쯤 묶여 ${what}이 무뎌진다`
+          + ' (원문이 든 보기는 육합이거나 온전히 모인 회국이다)',
+        src: '통설',
+      });
     }
   }
 
-  /* (나) 二冲一 — 같은 글자 둘이 하나를 충하면 힘이 나뉜다 */
+  /* (나) 二冲一 — 같은 글자 둘이 하나를 충하면 힘이 나뉜다. 풀리는 것이 아니라 갈린다. */
   const chongByPair = new Map();
   for (const f of found.filter((x) => x.group === '충')) {
     const k = pairKey(f.members[0].idx, f.members[1].idx);
@@ -1241,21 +1358,22 @@ function analyseBranches(slots, opts) {
     const [p, q] = [list[0].members[0].idx, list[0].members[1].idx];
     const many = count(p) > count(q) ? p : q;
     const one = many === p ? q : p;
-    for (const f of list) f.solvedBy.push({
+    for (const f of list) f.weakBy.push({
       by: null, kind: '이충일',
       text: `${bc(many)}가 둘이라 ${bc(one)} 하나를 나누어 치니 힘이 갈린다(二冲一)`,
       src: '통설',
     });
   }
 
-  /* (다) 合處逢冲 — 합한 글자가 다른 글자에게 충을 당하면 합이 흔들린다 (통설) */
+  /* (다) 合處逢冲 — 합한 글자가 충을 당하면 합이 흔들린다.
+     자평진전은 貪合忘冲이라 하여 합 쪽을 세우므로, 합을 깨뜨리지 않고 흔들리게만 둔다. */
   if (opts.useChongSolvesHe) {
-    for (const c of combos) {
+    for (const c of found.filter((f) => f.group === '합')) {
       const cm = c.members.map((m) => m.idx);
       for (const f of found.filter((x) => x.group === '충')) {
         const fm = f.members.map((m) => m.idx);
         const tied = fm.filter((x) => cm.includes(x));
-        if (tied.length === 1) c.solvedBy.push({
+        if (tied.length === 1) c.weakBy.push({
           by: f.id, kind: '합처봉충',
           text: `${bc(tied[0])}가 ${f.name}을 당해 합이 흔들린다`, src: '통설',
         });
@@ -1263,9 +1381,17 @@ function analyseBranches(slots, opts) {
     }
   }
 
+  const dedupe = (arr) => {
+    const seen = new Set();
+    return arr.filter((sb) => !seen.has(sb.text) && seen.add(sb.text));
+  };
   for (const f of found) {
+    f.solvedBy = dedupe(f.solvedBy);
+    f.weakBy = dedupe(f.weakBy);
     f.live = f.solvedBy.length === 0;
     f.resolved = !f.live;
+    f.weak = f.live && f.weakBy.length > 0;
+    f.scope = scopeOf(f.members);
   }
   return found;
 }
@@ -1282,11 +1408,13 @@ function analyseStems(slots) {
   for (const [a, b, el] of STEM_HE) {
     const sa = slots.filter((s) => s.idx === a), sb = slots.filter((s) => s.idx === b);
     for (const x of sa) for (const y of sb) {
+      const both = IN_CHART.has(x.pillar) && IN_CHART.has(y.pillar);
       const gap = Math.abs(ord(x) - ord(y));
-      const blocks = [];
+      const blocks = [], weak = [];
       // ① 隔位 — 「有隔位太遠而不合者，如甲在年干，己在時上」
-      if (gap >= 3) blocks.push({ kind: '격위', text: '년간과 시간처럼 너무 떨어져 합하지 못한다', src: '원문' });
-      else if (gap === 2) blocks.push({ kind: '격위', text: '한 자리 건너 있어 합이 느슨하다', src: '원문' });
+      // 운은 원국 밖에서 오는 글자이므로 자리 사이의 거리를 따지지 않는다.
+      if (both && gap >= 3) blocks.push({ kind: '격위', text: '년간과 시간처럼 너무 떨어져 합하지 못한다', src: '원문' });
+      else if (both && gap === 2) weak.push({ kind: '격위', text: '한 자리 건너 있어 합이 느슨하다', src: '원문' });
       // ② 爭合·妬合 — 「有爭合妬合而不合者」
       if (sa.length >= 2) blocks.push({ kind: '쟁합', text: `${sc(a)}가 둘이라 ${sc(b)}를 두고 다툰다`, src: '원문' });
       if (sb.length >= 2) blocks.push({ kind: '쟁합', text: `${sc(b)}가 둘이라 ${sc(a)}를 두고 다툰다`, src: '원문' });
@@ -1294,8 +1422,10 @@ function analyseStems(slots) {
         id: id(), group: '합', type: '천간합', name: `${sc(a)}${sc(b)} 합`,
         el, members: [x, y], src: '원문',
         note: `화(化)하면 ${el}이다. 자평진전은 합한다고 반드시 화하는 것은 아니라고 본다.`,
-        blocks, live: blocks.length === 0, resolved: blocks.length > 0, solvedBy: blocks,
-        strength: blocks.length === 0 ? '성립' : '불합',
+        live: blocks.length === 0, resolved: blocks.length > 0,
+        weak: blocks.length === 0 && weak.length > 0,
+        solvedBy: blocks, weakBy: weak,
+        strength: blocks.length ? '불합' : weak.length ? '느슨함' : '성립',
       });
     }
   }
@@ -1305,22 +1435,72 @@ function analyseStems(slots) {
     const sa = slots.filter((s) => s.idx === a), sb = slots.filter((s) => s.idx === b);
     for (const x of sa) for (const y of sb) {
       const gap = Math.abs(ord(x) - ord(y));
-      const blocks = gap >= 2
+      const weak = (IN_CHART.has(x.pillar) && IN_CHART.has(y.pillar) && gap >= 2)
         ? [{ kind: '격위', text: '떨어져 있어 바로 치지는 못한다', src: '통설' }] : [];
       found.push({
         id: id(), group: '충', type: '천간충', name: `${sc(a)}${sc(b)} 충`,
         members: [x, y], src: '통설',
         note: '같은 음양끼리 상극하는 짝이다. 자평진전은 지지의 충을 주로 말하고 천간은 극(剋)으로 다룬다.',
-        blocks, live: blocks.length === 0, resolved: blocks.length > 0, solvedBy: blocks,
-        strength: blocks.length === 0 ? '성립' : '약함',
+        live: true, resolved: false, weak: weak.length > 0,
+        solvedBy: [], weakBy: weak,
+        strength: weak.length ? '약함' : '성립',
       });
     }
   }
+  for (const f of found) f.scope = scopeOf(f.members);
   return found;
 }
 
 const bc = (i) => BRANCHES[i].cn;
 const sc = (i) => STEMS[i].cn;
+
+/* ══════════════════════════════════════════════════════════════════════
+   5-2. 대운·세운 — 「論行運」
+   ──────────────────────────────────────────────────────────────────────
+   대운은 월주에서 한 칸씩 나아가거나 물러난다. 양년생 남자와 음년생 여자는
+   순행, 음년생 남자와 양년생 여자는 역행이다(陽男陰女順行).
+   첫 대운이 드는 나이는 순행이면 다음 절까지, 역행이면 지난 절까지의 날수를
+   사흘에 한 해로 쳐서 얻는다.
+   ══════════════════════════════════════════════════════════════════════ */
+
+const DAYS_PER_YEAR = 365.2422;
+
+function luckPillars(chart, gender, count = 10) {
+  const yearStemYang = STEMS[chart.pillars.find((p) => p.key === 'year').sex % 10].yang;
+  const forward = (gender === 'male') === yearStemYang;   // 양남음녀 순행
+
+  const span = [...termsOfYear(chart.solarYear).filter((t) => t.major),
+  ...termsOfYear(chart.solarYear + 1).filter((t) => t.major)];
+  const mi = chart.monthIndex;
+  const edge = forward ? span[mi + 1] : span[mi];
+  const days = Math.abs(edge.jd - chart.jdUT);
+  const years = days / 3;                                 // 사흘을 한 해로
+
+  // 전통 대운수 — 나머지가 2일 이상이면 올리고 1일 이하면 버린다
+  const whole = Math.floor(days / 3);
+  const su = Math.max(1, (days - whole * 3) >= 2 ? whole + 1 : whole);
+
+  const monthSex = chart.pillars.find((p) => p.key === 'month').sex;
+  const list = [];
+  for (let k = 1; k <= count; k++) {
+    const sex = ((monthSex + (forward ? k : -k)) % 60 + 60) % 60;
+    const fromAge = years + (k - 1) * 10;
+    list.push({
+      order: k, sex, fromAge, toAge: fromAge + 10,
+      fromJD: chart.jdUT + fromAge * DAYS_PER_YEAR,
+    });
+  }
+  return { forward, days, years, su, edge, list };
+}
+
+/** 어떤 해의 세운 간지 — 입춘으로 갈린 해를 기준으로 센다 */
+const seunSex = (year) => ((year - 1984) % 60 + 60) % 60;
+
+/** 대운이 드는 해의 서기 연도 */
+function luckYear(chart, item) {
+  const c = fromJD(item.fromJD + 9 / 24);
+  return c.year;
+}
 
 /* ══════════════════════════════════════════════════════════════════════
    6. 격국 — 「八字用神專求月令」
@@ -1331,21 +1511,72 @@ const sc = (i) => STEMS[i].cn;
    여기서 하는 일은 그 〈구조〉를 기계적으로 가려내는 것까지다.
    ══════════════════════════════════════════════════════════════════════ */
 
+/* 「論用神成敗救應」이 격마다 成(이룸)·敗(깸)의 조건으로 든 것들.
+   cite 는 그 대목의 요지를 간추린 것이고, 원문을 글자대로 옮긴 것이 아니다.
+   길흉을 말하지 않는다 — 책이 무엇을 成이라 하고 무엇을 敗라 했는지만 적는다. */
 const GEOK_RULES = {
-  정관격: { make: ['재성', '인성'], break: ['상관', '형충'], cite: '官逢財印，又無刑冲破害' },
-  편관격: { make: ['식신', '인성', '양인'], break: ['재성'], cite: '煞逢食制，又忌財黨煞' },
-  정재격: { make: ['식신', '정관', '신왕'], break: ['비겁', '편관'], cite: '財逢食生，或官護財' },
-  편재격: { make: ['식신', '정관', '신왕'], break: ['비겁', '편관'], cite: '財逢食生，或官護財' },
-  정인격: { make: ['정관', '편관', '식신'], break: ['재성'], cite: '印逢官煞，忌財破印' },
-  편인격: { make: ['정관', '편관', '식신'], break: ['재성'], cite: '印逢官煞，忌財破印' },
-  식신격: { make: ['재성', '편관'], break: ['편인'], cite: '食神生財，或食神帶煞；忌梟神奪食' },
-  상관격: { make: ['재성', '인성'], break: ['정관'], cite: '傷官生財，或傷官佩印；忌見官' },
-  건록격: { make: ['정관', '재성', '식신'], break: [], cite: '祿劫用官、用財、用食傷，皆於他處求之' },
-  월겁격: { make: ['정관', '재성', '식신'], break: [], cite: '祿劫用官、用財、用食傷，皆於他處求之' },
-  양인격: { make: ['정관', '편관'], break: [], cite: '陽刃用官煞，刃無官煞則格不成' },
+  정관격: {
+    make: [['재성', '재가 관을 낳는다 (官逢財)'], ['인성', '인수가 관의 기운을 몸으로 돌린다 (官逢印)']],
+    break: [['상관', '상관이 정관을 친다 (傷官見官)'], ['형충', '격을 잡은 월령이 형충을 맞는다']],
+    cite: '官逢財印，又無刑冲破害 — 관격은 재·인을 만나고 형충파해가 없어야 이룬다고 했다.',
+  },
+  편관격: {
+    make: [['식신', '식신이 칠살을 누른다 (食神制殺)'], ['인성', '인수가 칠살의 기운을 돌린다 (煞印相生)'],
+    ['양인', '양인이 칠살과 짝한다 (羊刃合殺)']],
+    break: [['재성', '재가 칠살을 도와 살이 날뛴다 (財黨殺)']],
+    cite: '身强七煞逢制 — 칠살은 눌러 주는 것이 있어야 이루고, 재가 살을 도우면 깬다고 했다.',
+  },
+  정재격: {
+    make: [['식신', '식신이 재를 낳는다 (食神生財)'], ['정관', '관성이 재를 지킨다 (官星護財)']],
+    break: [['비겁', '비겁이 재를 나눈다 (比劫奪財)'], ['편관', '재가 칠살을 도운다 (財黨殺)']],
+    cite: '財逢食生，或官護財 — 재격은 식상이 낳거나 관이 지켜야 이루고, 비겁과 칠살이 깬다고 했다.',
+  },
+  편재격: {
+    make: [['식신', '식신이 재를 낳는다 (食神生財)'], ['정관', '관성이 재를 지킨다 (官星護財)']],
+    break: [['비겁', '비겁이 재를 나눈다 (比劫奪財)'], ['편관', '재가 칠살을 도운다 (財黨殺)']],
+    cite: '財逢食生，或官護財 — 재격은 식상이 낳거나 관이 지켜야 이루고, 비겁과 칠살이 깬다고 했다.',
+  },
+  정인격: {
+    make: [['정관', '관이 인수를 낳는다 (官印相生)'], ['편관', '칠살이 인수로 돌아선다 (煞印相生)'],
+    ['식신', '인수가 무거울 때 식신으로 덜어낸다']],
+    break: [['재성', '재가 인수를 깬다 (財破印)']],
+    cite: '印逢官煞 — 인수격은 관살이 낳아야 이루고, 재가 인수를 깨면 깬다고 했다.',
+  },
+  편인격: {
+    make: [['정관', '관이 인수를 낳는다 (官印相生)'], ['편관', '칠살이 인수로 돌아선다 (煞印相生)'],
+    ['식신', '인수가 무거울 때 식신으로 덜어낸다']],
+    break: [['재성', '재가 인수를 깬다 (財破印)']],
+    cite: '印逢官煞 — 인수격은 관살이 낳아야 이루고, 재가 인수를 깨면 깬다고 했다.',
+  },
+  식신격: {
+    make: [['재성', '식신이 재를 낳는다 (食神生財)'], ['편관', '식신이 칠살을 누른다 (食神制殺)']],
+    break: [['편인', '편인이 식신을 뺏는다 (梟神奪食)']],
+    cite: '食神生財，或食神帶煞 — 식신격은 재를 낳거나 살을 눌러야 이루고, 편인이 뺏으면 깬다고 했다.',
+  },
+  상관격: {
+    make: [['재성', '상관이 재를 낳는다 (傷官生財)'], ['인성', '인수가 상관을 누른다 (傷官佩印)']],
+    break: [['정관', '상관이 정관을 본다 (傷官見官)']],
+    cite: '傷官生財，或傷官佩印 — 상관격은 재를 낳거나 인수를 차야 이루고, 정관을 보면 깬다고 했다.',
+  },
+  건록격: {
+    make: [['정관', '투출한 관성을 쓴다'], ['재성', '투출한 재성을 쓴다'], ['식신', '투출한 식상을 쓴다']],
+    break: [],
+    cite: '祿劫用官、用財、用食傷 — 월령이 녹이면 월령에서 용신을 구하지 않고 다른 자리에서 구한다고 했다.',
+  },
+  월겁격: {
+    make: [['정관', '투출한 관성을 쓴다'], ['재성', '투출한 재성을 쓴다'], ['식신', '투출한 식상을 쓴다']],
+    break: [],
+    cite: '祿劫用官、用財、用食傷 — 월령이 겁재면 월령에서 용신을 구하지 않고 다른 자리에서 구한다고 했다.',
+  },
+  양인격: {
+    make: [['정관', '관성이 양인을 눌러 준다'], ['편관', '칠살이 양인과 짝한다 (羊刃合殺)']],
+    break: [],
+    cite: '陽刃用官煞，刃無官煞則格不成 — 양인은 관살이 있어야 격을 이룬다고 했다.',
+  },
 };
 
-function analyseGeok(chart, interactions) {
+function analyseGeok(chart, interactions, extra) {
+  extra = extra || { stems: [], branches: [] };
   const dayStem = chart.dayStem;
   const mb = chart.monthBranch;
   const hidden = HIDDEN[mb].map(([ko, days], i) => ({
@@ -1387,33 +1618,59 @@ function analyseGeok(chart, interactions) {
     }
   }
 
-  // 명식에 어떤 십신이 있는지 (천간 + 지지 지장간)
-  const present = new Set();
-  for (const p of chart.active) {
-    present.add(tenGod(dayStem, p.sex % 10));
-    for (const [ko] of HIDDEN[p.sex % 12]) present.add(tenGod(dayStem, stemIdxOf(ko)));
-  }
+  // 명식에 어떤 십신이 있는지 (천간 + 지지 지장간). 원국만 본 것과 운까지 본 것을 따로 센다.
+  const gods = (stemIdx) => tenGod(dayStem, stemIdx);
+  const collect = (slots) => {
+    const set = new Set();
+    for (const sx of slots) {
+      set.add(gods(sx.sex % 10));
+      for (const [ko] of HIDDEN[sx.sex % 12]) set.add(gods(stemIdxOf(ko)));
+    }
+    return set;
+  };
+  const natalSlots = chart.active;
+  const extraSlots = extra.slots || [];
+  const present = collect(natalSlots);
+  const presentAll = new Set([...present, ...collect(extraSlots)]);
+
   const bucket = {
     재성: ['정재', '편재'], 인성: ['정인', '편인'], 관성: ['정관', '편관'],
     비겁: ['비견', '겁재'], 식상: ['식신', '상관'],
   };
-  const has = (k) => {
-    if (bucket[k]) return bucket[k].some((g) => present.has(g));
-    if (k === '형충') return interactions.branches.some((f) => f.live && (f.group === '충' || f.group === '형')
+  const natalOnly = (f) => f.members.every((m) => IN_CHART.has(m.pillar));
+  const has = (k, withLuck) => {
+    const set = withLuck ? presentAll : present;
+    const slots = withLuck ? [...natalSlots, ...extraSlots] : natalSlots;
+    if (bucket[k]) return bucket[k].some((g) => set.has(g));
+    if (k === '형충') return interactions.branches.some((f) =>
+      f.live && (f.group === '충' || f.group === '형')
+      && (withLuck || natalOnly(f))
       && f.members.some((m) => m.pillar === 'month'));
     if (k === '신왕') return null;      // 판정하지 않는다 — 해석 영역
     if (k === '양인') return YANGIN[dayStem] !== undefined
-      && chart.active.some((p) => p.sex % 12 === YANGIN[dayStem]);
-    return present.has(k);
+      && slots.some((sx) => sx.sex % 12 === YANGIN[dayStem]);
+    return set.has(k);
   };
 
   const rule = GEOK_RULES[name] || { make: [], break: [], cite: '' };
+  const item = (kind) => ([key, gist]) => ({
+    kind, key, gist, state: has(key, false),
+    withLuck: extraSlots.length ? has(key, true) : null,
+  });
   const checklist = [
-    ...rule.make.map((k) => ({ kind: '성격 요소', key: k, state: has(k) })),
-    ...rule.break.map((k) => ({ kind: '파격 요소', key: k, state: has(k) })),
+    ...rule.make.map(item('성격 요소')),
+    ...rule.break.map(item('파격 요소')),
   ];
+  const countable = (c) => c.state !== null;
+  const tally = {
+    make: checklist.filter((c) => c.kind === '성격 요소' && countable(c)),
+    break: checklist.filter((c) => c.kind === '파격 요소' && countable(c)),
+  };
 
-  return { name, basis, basisStem, hidden, isLu, isYangin, checklist, cite: rule.cite };
+  return {
+    name, basis, basisStem, hidden, isLu, isYangin, checklist, tally,
+    cite: rule.cite, hasLuck: extraSlots.length > 0,
+  };
 }
 
 function godToGeok(god) {
@@ -1445,7 +1702,8 @@ const SHORT = {
   천간합: '合', 천간충: '剋',
 };
 
-const COL = { hour: 0, day: 1, month: 2, year: 3 };
+let COL = { hour: 0, day: 1, month: 2, year: 3 };
+let NCOL = 4;
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, txt) => {
   const n = document.createElement(tag);
@@ -1466,18 +1724,23 @@ const fmtMin = (m) => (m >= 0 ? '+' : '−') + Math.abs(m).toFixed(1) + '분';
 const DEFAULT_STATE = {
   date: '1990-05-15', time: '14:30', lon: 126.978, place: '서울',
   calendar: 'modern', unknownHour: false,
+  gender: 'male', useLuck: false, luckIndex: 0, seYear: new Date().getFullYear(),
+  natalOnly: false,
   show: { 합: true, 충: true, 형: true, minor: false, resolved: true },
-  opts: { showPoHai: false, showYuanJin: false, useChongSolvesHe: true },
+  opts: { showPoHai: false, showYuanJin: false, useChongSolvesHe: false },
+  v: 2,
   wheel: { 육합: true, 삼합: false, 방합: false, 충: false, 형: false },
 };
 let S = load();
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem('saju-board') || '{}');
+    // 규칙의 기본값이 바뀌면 저장해 둔 보기 설정은 버리고 생년월일시만 잇는다
+    const fresh = raw.v !== DEFAULT_STATE.v;
     return {
-      ...DEFAULT_STATE, ...raw,
-      show: { ...DEFAULT_STATE.show, ...(raw.show || {}) },
-      opts: { ...DEFAULT_STATE.opts, ...(raw.opts || {}) },
+      ...DEFAULT_STATE, ...raw, v: DEFAULT_STATE.v,
+      show: fresh ? { ...DEFAULT_STATE.show } : { ...DEFAULT_STATE.show, ...(raw.show || {}) },
+      opts: fresh ? { ...DEFAULT_STATE.opts } : { ...DEFAULT_STATE.opts, ...(raw.opts || {}) },
       wheel: { ...DEFAULT_STATE.wheel, ...(raw.wheel || {}) },
     };
   } catch { return structuredClone(DEFAULT_STATE); }
@@ -1526,6 +1789,10 @@ function initInputs() {
   $('#fUnknownHour').addEventListener('change', () => {
     S.unknownHour = $('#fUnknownHour').checked; render();
   });
+  $('#fGender').value = S.gender;
+  $('#fGender').addEventListener('change', () => { S.gender = $('#fGender').value; render(); });
+  $('#fUseLuck').checked = S.useLuck;
+  $('#fUseLuck').addEventListener('change', () => { S.useLuck = $('#fUseLuck').checked; render(); });
 
   const wrap = $('#calChoice');
   for (const [key, cal] of Object.entries(CALENDARS)) {
@@ -1547,22 +1814,46 @@ function currentInput() {
   };
 }
 
-let CHART = null, BR = [], ST = [], GEOK = null;
+let CHART = null, BR = [], ST = [], GEOK = null, LUCK = null, EXTRA = [];
+
+const fmtAge = (y) => {
+  const yr = Math.floor(y), mo = Math.round((y - yr) * 12);
+  if (mo >= 12) return `만 ${yr + 1}세`;
+  return mo ? `만 ${yr}세 ${mo}개월` : `만 ${yr}세`;
+};
 
 function render() {
   save();
   const inp = currentInput();
   if (!inp.year || !inp.month || !inp.day) return;
   CHART = buildChart(inp);
-  BR = analyseBranches(CHART.branches, S.opts);
-  ST = analyseStems(CHART.stems);
-  GEOK = analyseGeok(CHART, { branches: BR, stems: ST });
+
+  LUCK = S.useLuck ? luckPillars(CHART, S.gender) : null;
+  EXTRA = [];
+  if (LUCK) {
+    S.luckIndex = Math.min(Math.max(0, S.luckIndex | 0), LUCK.list.length - 1);
+    const d = LUCK.list[S.luckIndex];
+    EXTRA.push({
+      key: 'luck', label: '대운', sex: d.sex, known: true, luck: true,
+      sub: `${d.order}운 · ${Math.floor(d.fromAge)}세~`,
+    });
+    EXTRA.push({
+      key: 'yearly', label: '세운', sex: seunSex(S.seYear), known: true, luck: true,
+      sub: `${S.seYear}년`,
+    });
+  }
+  const allBranches = [...CHART.branches, ...EXTRA.map((e) => ({ pillar: e.key, idx: e.sex % 12 }))];
+  const allStems = [...CHART.stems, ...EXTRA.map((e) => ({ pillar: e.key, idx: e.sex % 10 }))];
+  BR = analyseBranches(allBranches, S.opts);
+  ST = analyseStems(allStems);
+  GEOK = analyseGeok(CHART, { branches: BR, stems: ST }, { slots: EXTRA });
 
   for (const b of document.querySelectorAll('.cal-opt'))
     b.setAttribute('aria-pressed', String(b.dataset.cal === S.calendar));
   $('#calNote').textContent = CHART.cal.note;
 
   renderCalKv();
+  renderLuck();
   renderBoard();
   renderToggles();
   renderFinds();
@@ -1624,30 +1915,100 @@ function boundaryWarnings(c) {
   return out;
 }
 
+/* ── 대운·세운 ────────────────────────────────────────────────────────── */
+function renderLuck() {
+  const body = $('#luckBody'); body.textContent = '';
+  if (!LUCK) { $('#luckMeta').textContent = '끔'; return; }
+
+  const dir = LUCK.forward ? '순행' : '역행';
+  $('#luckMeta').textContent = `${dir} · 대운수 ${LUCK.su}`;
+
+  const why = el('p', 'sub');
+  why.style.margin = '8px 0 2px';
+  why.textContent =
+    `${STEMS[CHART.pillars.find((p) => p.key === 'year').sex % 10].yang ? '양' : '음'}년생 `
+    + `${S.gender === 'male' ? '남자' : '여자'}이므로 ${dir}한다(陽男陰女順行). `
+    + `${LUCK.forward ? '다음' : '지난'} 절 ${LUCK.edge.ko}까지 ${LUCK.days.toFixed(2)}일, `
+    + `사흘을 한 해로 쳐서 첫 대운이 ${fmtAge(LUCK.years)}에 든다 (전통 대운수 ${LUCK.su}).`;
+  body.append(why);
+
+  const strip = el('div', 'luck-strip');
+  LUCK.list.forEach((d, i) => {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(i === S.luckIndex));
+    b.append(el('b', null, sexCn(d.sex)));
+    b.append(el('span', null, `${Math.floor(d.fromAge)}~${Math.floor(d.toAge)}세`));
+    b.append(el('span', null, `${luckYear(CHART, d)}년~`));
+    b.title = `${d.order}운 ${sexName(d.sex)} · ${fmtAge(d.fromAge)}부터`;
+    b.addEventListener('click', () => {
+      S.luckIndex = i;
+      S.seYear = Math.max(luckYear(CHART, d), CHART.input.year);
+      render();
+    });
+    strip.append(b);
+  });
+  body.append(strip);
+
+  const row = el('div', 'se-row');
+  row.append(el('span', 'sub', '세운'));
+  const back = el('button', 'step-btn', '◀');
+  back.type = 'button';
+  back.addEventListener('click', () => { S.seYear -= 1; render(); });
+  const fwd = el('button', 'step-btn', '▶');
+  fwd.type = 'button';
+  fwd.addEventListener('click', () => { S.seYear += 1; render(); });
+  const yrs = el('div', 'yr');
+  for (let y = S.seYear - 4; y <= S.seYear + 5; y++) {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(y === S.seYear));
+    b.append(el('b', null, sexCn(seunSex(y))));
+    b.append(document.createTextNode(String(y)));
+    const age = (y - CHART.input.year);
+    b.title = `${y}년 · ${sexName(seunSex(y))} · 만 ${age - 1}~${age}세`;
+    b.addEventListener('click', () => { S.seYear = y; render(); });
+    yrs.append(b);
+  }
+  row.append(back, yrs, fwd);
+  body.append(row);
+
+  const note = el('p', 'sub');
+  note.style.marginTop = '6px';
+  note.textContent = '세운의 간지는 입춘으로 갈린 해를 기준으로 센다. '
+    + '대운이 드는 나이는 사흘을 한 해로 친 값이라 실제 교체 시점은 생일과 어긋난다.';
+  body.append(note);
+}
+
 /* ── 명식판 ───────────────────────────────────────────────────────────── */
 function renderBoard() {
   const c = CHART, b = $('#board');
   b.textContent = '';
   const dayStem = c.dayStem;
 
+  const cols = [...c.pillars, ...EXTRA];
+  NCOL = cols.length;
+  COL = Object.fromEntries(cols.map((p, i) => [p.key, i]));
+  b.classList.toggle('with-luck', NCOL > 4);
+
   b.append(el('div'));
-  for (const p of c.pillars) {
-    const h = el('div', 'cellhead');
+  for (const p of cols) {
+    const h = el('div', 'cellhead' + (p.luck ? ' luckcol' : ''));
     h.append(el('b', null, PILLAR_KO[p.key]), document.createTextNode(
-      p.key === 'day' ? '나' : p.key === 'hour' && !p.known ? '모름' : ''));
+      p.luck ? p.sub : p.key === 'day' ? '나' : p.key === 'hour' && !p.known ? '모름' : ''));
     b.append(h);
   }
 
   // 천간 십신
   b.append(el('div', 'rowlab', '십신'));
-  for (const p of c.pillars) {
+  for (const p of cols) {
     const g = p.key === 'day' ? '일간(我)' : p.known ? tenGod(dayStem, p.sex % 10) : '—';
     b.append(el('div', 'god' + (p.key === 'day' ? ' me' : ''), g));
   }
 
   // 천간
   b.append(el('div', 'rowlab', '천간'));
-  for (const p of c.pillars) b.append(glyphCell(STEMS[p.sex % 10], p, 'stem'));
+  for (const p of cols) b.append(glyphCell(STEMS[p.sex % 10], p, 'stem'));
 
   // 천간 관계선
   b.append(el('div'));
@@ -1657,7 +2018,7 @@ function renderBoard() {
 
   // 지지
   b.append(el('div', 'rowlab', '지지'));
-  for (const p of c.pillars) b.append(glyphCell(BRANCHES[p.sex % 12], p, 'branch'));
+  for (const p of cols) b.append(glyphCell(BRANCHES[p.sex % 12], p, 'branch'));
 
   // 지지 관계선
   b.append(el('div'));
@@ -1667,7 +2028,7 @@ function renderBoard() {
 
   // 지장간
   b.append(el('div', 'rowlab', '지장간'));
-  for (const p of c.pillars) {
+  for (const p of cols) {
     const cell = el('div', 'hidden-cell');
     if (p.known) {
       const list = HIDDEN[p.sex % 12];
@@ -1676,9 +2037,9 @@ function renderBoard() {
         const row = el('div', 'hs' + (role === '정기' ? ' jeong' : ''));
         const si = stemIdxOf(ko);
         const ch = el('span', 'hanja', STEMS[si].cn);
-        ch.style.color = `var(--el-${STEMS[si].el === '목' ? 'mok' : STEMS[si].el === '화' ? 'hwa'
-          : STEMS[si].el === '토' ? 'to' : STEMS[si].el === '금' ? 'geum' : 'su'})`;
+        ch.style.color = `var(--el-${elKey(STEMS[si].el)})`;
         row.append(ch, el('span', null, tenGod(dayStem, si)), el('em', null, role[0]));
+        row.title = `${STEMS[si].ko} · ${tenGod(dayStem, si)} · ${role} ${days}일`;
         cell.append(row);
       });
     }
@@ -1687,7 +2048,7 @@ function renderBoard() {
 
   // 운성·공망
   b.append(el('div', 'rowlab', '운성'));
-  for (const p of c.pillars) {
+  for (const p of cols) {
     const cell = el('div', 'meta-cell');
     if (p.known) {
       cell.append(el('div', null, lifeStage(dayStem, p.sex % 12)));
@@ -1701,16 +2062,16 @@ function renderBoard() {
     drawStrip(brStrip, BR, 'branch');
   });
 
-  const t = c.termEnter, tn = c.termNext;
+  const t = c.termEnter;
   $('#chartMeta').textContent =
     `${c.solarYear}년 ${BRANCHES[c.monthBranch].cn}월 · ${t.ko} 이후 · 공망 ${c.voids.map((i) => BRANCHES[i].cn).join('')}`
     + (c.nightJa ? ' · 야자시 구간' : c.earlyJa ? ' · 조자시 구간' : '');
-  void tn;
 }
 
 function glyphCell(ch, p, kind) {
   const g = el('div', `glyph el-${ch.el}`);
   if (!p.known) g.classList.add('unknown');
+  if (p.luck) g.classList.add('luckcol');
   if (kind === 'stem' && p.key === 'day') g.classList.add('me');
   if (p.known) {
     g.append(el('div', 'ch hanja', ch.cn), el('div', 'ko', ch.ko));
@@ -1724,11 +2085,12 @@ function drawStrip(svg, finds, kind) {
   svg.textContent = '';
   const W = svg.clientWidth || svg.parentElement.clientWidth;
   if (!W) return;
-  const gap = 4, colW = (W - gap * 3) / 4;
+  const gap = 4, colW = (W - gap * (NCOL - 1)) / NCOL;
   const cx = (i) => i * (colW + gap) + colW / 2;
 
   const visible = finds.filter((f) => {
     if (!S.show.resolved && f.resolved) return false;
+    if (S.natalOnly && f.scope !== '원국') return false;
     if (f.minor) return S.show.minor;
     return S.show[f.group] !== false;
   }).sort((a, b) => span(a) - span(b));
@@ -1751,8 +2113,9 @@ function drawStrip(svg, finds, kind) {
   for (const { f, xs, d } of rows) {
     const color = GROUP_COLOR[f.group] || 'var(--rel-minor)';
     const g = svgEl('g');
-    g.setAttribute('opacity', f.resolved ? '.42' : '1');
-    const dash = f.resolved ? '4 3' : f.strength === '무력' || f.strength === '약함' ? '2 3' : null;
+    g.setAttribute('opacity', f.resolved ? '.42' : f.weak ? '.72' : '1');
+    const dash = f.resolved ? '4 3'
+      : (f.weak || f.strength === '무력') ? '2 3' : null;
 
     if (xs.length >= 3) {
       const path = svgEl('path', {
@@ -1806,11 +2169,12 @@ function renderToggles() {
   const lg = $('#legend'); lg.textContent = '';
   for (const [name, color, desc] of [
     ['합', 'var(--rel-he)', '육합·삼합·방합'], ['충', 'var(--rel-chong)', '육충'],
-    ['형', 'var(--rel-hyeong)', '삼형·자형'], ['해소', 'var(--muted)', '점선 + 취소선'],
+    ['형', 'var(--rel-hyeong)', '삼형·자형'], ['약화', 'var(--muted)', '가는 점선'],
+    ['해소', 'var(--muted)', '점선 + 취소선'],
   ]) {
     const s = el('span');
     const i = el('i'); i.style.borderTopColor = color;
-    if (name === '해소') i.style.borderTopStyle = 'dashed';
+    if (name === '해소' || name === '약화') i.style.borderTopStyle = 'dashed';
     s.append(i, document.createTextNode(`${name} (${desc})`));
     lg.append(s);
   }
@@ -1826,11 +2190,12 @@ function renderToggles() {
   mk('충 보기', () => S.show.충, (v) => S.show.충 = v);
   mk('형 보기', () => S.show.형, (v) => S.show.형 = v);
   mk('해소된 것도 보기', () => S.show.resolved, (v) => S.show.resolved = v);
+  if (LUCK) mk('원국 안의 것만 보기', () => S.natalOnly, (v) => S.natalOnly = v);
   mk('파·해 넣기〔통설〕', () => S.opts.showPoHai,
     (v) => { S.opts.showPoHai = v; S.show.minor = v || S.opts.showYuanJin; });
   mk('원진 넣기〔통설〕', () => S.opts.showYuanJin,
     (v) => { S.opts.showYuanJin = v; S.show.minor = v || S.opts.showPoHai; });
-  mk('합처봉충 쓰기〔통설〕', () => S.opts.useChongSolvesHe, (v) => S.opts.useChongSolvesHe = v);
+  mk('합처봉충 넣기〔통설〕', () => S.opts.useChongSolvesHe, (v) => S.opts.useChongSolvesHe = v);
 }
 
 /* ── 판정 목록 ────────────────────────────────────────────────────────── */
@@ -1841,25 +2206,34 @@ function renderFinds() {
 
 function fillFinds(ul, finds, countEl, emptyMsg) {
   ul.textContent = '';
-  const list = finds.filter((f) => (f.minor ? S.show.minor : true));
-  const live = list.filter((f) => f.live).length;
-  countEl.textContent = list.length ? `성립 ${live} · 해소 ${list.length - live}` : '없음';
+  const list = finds.filter((f) => (f.minor ? S.show.minor : true))
+    .filter((f) => !S.natalOnly || f.scope === '원국');
+  const live = list.filter((f) => f.live && !f.weak).length;
+  const weak = list.filter((f) => f.weak).length;
+  countEl.textContent = list.length
+    ? `성립 ${live} · 약화 ${weak} · 해소 ${list.length - live - weak}` : '없음';
   if (!list.length) { ul.append(el('li', 'empty', emptyMsg)); return; }
 
-  for (const f of list.sort((a, b) => (b.live - a.live) || a.group.localeCompare(b.group))) {
+  const state = (f) => (!f.live ? 2 : f.weak ? 1 : 0);
+  const rank = (f) => (f.scope === '원국' ? 0 : 1);
+  for (const f of list.sort((a, b) =>
+    (state(a) - state(b)) || (rank(a) - rank(b)) || a.group.localeCompare(b.group))) {
     const li = el('li', `find g-${f.group}` + (f.live ? '' : ' dead'));
     const ttl = el('div', 'ttl');
     ttl.append(el('span', 'nm hanja', f.name));
     ttl.append(el('span', 'where', f.members.map((m) => PILLAR_KO[m.pillar]).join('·')
       + (f.members.length > 1 ? '' : '')));
-    ttl.append(el('span', `badge ${f.live ? 'on' : 'off'}`, f.live ? f.strength : '해소'));
+    ttl.append(el('span', `badge ${f.live && !f.weak ? 'on' : 'off'}`,
+      !f.live ? '해소' : f.weak ? '약화' : f.strength));
+    if (f.scope && f.scope !== '원국') ttl.append(el('span', 'badge luck', f.scope));
     ttl.append(el('span', `badge src-${f.src}`, f.src));
     if (f.el) ttl.append(el('span', 'badge off', `화 ${f.el}`));
     li.append(ttl);
     if (f.note) li.append(el('div', 'note', f.note));
-    if (f.solvedBy.length) {
+    const reasons = [...(f.solvedBy || []), ...(f.weakBy || [])];
+    if (reasons.length) {
       const s = el('div', 'solve');
-      for (const sb of f.solvedBy) {
+      for (const sb of reasons) {
         const d = el('div');
         d.append(document.createTextNode(sb.text + ' '));
         d.append(el('span', `badge src-${sb.src}`, sb.src));
@@ -1914,19 +2288,42 @@ function renderGeok() {
 
   if (g.checklist.length) {
     box.append(el('div', 'hr'));
-    box.append(el('h2', null, '성격·파격 요소가 명식에 있는가'));
+    box.append(el('h2', null, '자평진전이 格을 이룬다(成)·깬다(敗)고 든 요소'));
     const list = el('div', 'chk-list');
     for (const c of g.checklist) {
-      const it = el('div', 'chk-item ' + (c.state === null ? '' : c.state ? 'yes' : 'no'));
-      it.append(el('span', 'mark', c.state === null ? '–' : c.state ? '✓' : '·'));
+      const on = g.hasLuck ? (c.state || c.withLuck) : c.state;
+      const it = el('div', 'chk-item ' + (c.state === null ? '' : on ? 'yes' : 'no'));
+      it.append(el('span', 'mark', c.state === null ? '–' : on ? '✓' : '·'));
       it.append(el('span', null, c.key + (c.state === null ? ' (판정하지 않음)' : '')));
+      if (g.hasLuck && !c.state && c.withLuck) it.append(el('span', 'badge luck', '운에서 들어옴'));
       it.append(el('span', 'kind', c.kind));
+      if (c.gist) it.append(el('span', 'gist', c.gist));
       list.append(it);
     }
     box.append(list);
-    box.append(el('p', 'sub',
-      '있다/없다만 적는다. 그것이 격을 이루는지 깨는지는 읽는 사람이 판단한다.'));
-    if (g.cite) box.append(Object.assign(el('div', 'quote hanja'), { textContent: g.cite }));
+
+    const nMake = g.tally.make.filter((c) => (g.hasLuck ? (c.state || c.withLuck) : c.state)).length;
+    const nBreak = g.tally.break.filter((c) => (g.hasLuck ? (c.state || c.withLuck) : c.state)).length;
+    const tl = el('div', 'tallyline');
+    tl.append(document.createTextNode('이 명식'
+      + (g.hasLuck ? '과 지금 고른 운에는 ' : '에는 ')));
+    tl.append(el('b', null, `성격 요소 ${nMake}/${g.tally.make.length}`));
+    tl.append(document.createTextNode(' , '));
+    tl.append(el('b', null, `파격 요소 ${nBreak}/${g.tally.break.length}`));
+    tl.append(document.createTextNode(' 가 있다. 세는 것까지가 이 도구의 몫이다 — '
+      + '무엇이 더 무거운지, 그래서 격이 섰는지 무너졌는지는 읽는 사람이 판단한다.'));
+    box.append(tl);
+
+    if (g.cite) {
+      const q = el('div', 'quote');
+      q.append(Object.assign(el('span', 'hanja'), { textContent: g.cite.split(' — ')[0] }));
+      q.append(document.createElement('br'));
+      q.append(Object.assign(el('small'), {
+        textContent: (g.cite.split(' — ')[1] || '') + ' 〔「논용신성패구응」 요지. 원문을 글자대로 옮긴 것이 아니다.〕',
+        style: 'font-family:var(--sans)',
+      }));
+      box.append(q);
+    }
   }
 }
 /* ══════════════════════════════════════════════════════════════════════════
